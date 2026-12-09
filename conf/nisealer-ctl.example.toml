@@ -1,0 +1,26 @@
+# fhctl configuration for driving the NI sealer. Copy to run/nisealer-ctl.toml
+# (git-ignored) and call its tools with
+#   ../common/bin/fhctl -config run/nisealer-ctl.toml ni_sector_create
+# The sealer is listed as the assembly's only sealer. `status` reports wdpost
+# and winpost as not configured, which is right here: they are not this
+# sealer's business.
+# Relative paths resolve against this file's directory. The ones below assume
+# the layout <root>/filharmony/{common,nisealer,...} next to <root>/filosophy,
+# with this file in <root>/filharmony/nisealer/run/: ../../run is the
+# assembly's shared <root>/filharmony/run (tokens, params, parents).
+
+state_dir = "ctl-state"       # tool cache
+
+[assembly.node]               # optional: for the chain views (miner_deadlines shows where a committed sector went)
+api_url = "http://127.0.0.1:1234/rpc/v1"
+token_file = "../../run/tokens/node"    # a read token is enough
+network = "dragonfly"
+network_version = 29
+
+[assembly.miner]
+actor = "t0XXXX"
+
+[[assembly.sealer]]
+name = "ni-host1"
+url = "http://127.0.0.1:8712"
+token_file = "../../run/tokens/nisealer"

@@ -1,0 +1,19 @@
+# systemd user unit:
+#   cp to ~/.config/systemd/user/, then
+#   systemctl --user daemon-reload && systemctl --user enable --now filharmony-nisealer
+# The paths assume the checkout is in ~/filharmony/nisealer; adjust them if it is elsewhere.
+# Restart only when no job runs (ni_job_list): running jobs are interrupted and the sector must be resumed.
+[Unit]
+Description=filharmony NI-PoRep sealer
+After=network-online.target
+
+[Service]
+WorkingDirectory=%h/filharmony/nisealer
+ExecStart=%h/filharmony/nisealer/bin/filharmony-nisealer -config %h/filharmony/nisealer/run/nisealer.toml
+Restart=on-failure
+RestartSec=10s
+KillSignal=SIGINT
+TimeoutStopSec=2min
+
+[Install]
+WantedBy=default.target

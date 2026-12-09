@@ -1,0 +1,42 @@
+# filharmony-nicommit configuration. Copy to run/nicommit.toml (git-ignored).
+# It runs on the miner's host: where the node, wdpost and the sectors dirs are.
+# Relative paths resolve against this file's directory. The ones below assume
+# the layout <root>/filharmony/{common,nisealer,...} next to <root>/filosophy,
+# with this file in <root>/filharmony/nisealer/run/: ../../run is the
+# assembly's shared <root>/filharmony/run (tokens, params, parents).
+
+state_dir = "nicommit-state"   # one record per committed sector, jobs/, nicommit.lock
+# proving_deadline = 32        # default Window PoSt deadline; -deadline and -open-at override it
+
+[node]
+api_url = "http://127.0.0.1:1234/rpc/v1"
+token_file = "../../run/tokens/node"   # read/write/sign token of the Lotus node (0600)
+network = "dragonfly"
+network_version = 29           # actor params are v19; writes are refused on any other
+
+[miner]
+actor = "t0XXXX"
+
+[storage]
+# Where the copied sectors are: the dirs wdpost and winpost search, each
+# holding <n>/sealed and <n>/cache. The files are checked in the dirs wdpost
+# reports in its status; these are compared with them, and used only if
+# wdpost reports none.
+sectors_dirs = ["~/filecoin/miner-data/sectors"]
+bin_dir = "../../../filosophy/bin"   # fm-check tests the copy before anything is sent
+params_dir = "../../run/params"
+
+[limits]
+max_pledge_fil = "1"           # per sector, sent with the commit
+max_fee_fil = "0.1"            # per message
+sector_lifetime_days = 540     # 181 to 1277
+
+[wait]
+confidence = 1
+timeout = "10m"
+
+# The wdpost daemon; a commit is refused unless it is proving this miner.
+[wdpost]
+url = "http://127.0.0.1:8701"
+token_file = "../../run/tokens/wdpost"
+# allow_lan_http = true        # for plain http to wdpost on a private address; the token crosses that LAN in clear

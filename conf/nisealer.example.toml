@@ -1,0 +1,35 @@
+# filharmony-nisealer configuration. Copy to run/nisealer.toml (git-ignored).
+# Relative paths resolve against this file's directory. The ones below assume
+# the layout <root>/filharmony/{common,nisealer,...} next to <root>/filosophy,
+# with this file in <root>/filharmony/nisealer/run/: ../../run is the
+# assembly's shared <root>/filharmony/run (tokens, params, parents).
+
+name = "ni-host1"                 # this sealer's name in /v1/status
+sector_numbers = "100000-199999"  # its own range; must not overlap any other sealer of the miner
+
+[miner]
+actor = "t0XXXX"             # the miner the sectors are sealed for; it is part of every replica
+seal_proof = 17              # 15 = 2KiB, 17 = 512MiB, 18 = 32GiB, 19 = 64GiB (StackedDrg*V1_2_Feat_NiPoRep)
+
+[storage]
+data_dir = "~/filecoin/nisealer-data"   # sectors/<n>/ (sealed, cache, commit.json), jobs/, nisealer.lock
+bin_dir = "../../../filosophy/bin"      # the fm-* binaries
+params_dir = "../../run/params"         # FIL_PROOFS_PARAMETER_CACHE; needs v28-fil-inner-product-v1.srs
+parents_dir = "../../run/parents"       # FIL_PROOFS_PARENT_CACHE
+
+[limits]
+max_sectors = 4                         # live local sectors; remove handed-over ones
+
+[control]
+listen = "127.0.0.1:8712"               # or unix:///path/nisealer.sock
+token_file = "../../run/tokens/nisealer"   # bearer token for the control protocol (0600)
+
+# Optional, and only read: draws the seal tickets and tells which sector
+# numbers the chain has allocated. A read token is enough. Without this
+# section set `network = "dragonfly"` at the top instead, and pass ticket and
+# ticket_epoch to ni_sector_create.
+[node]
+api_url = "http://127.0.0.1:1234/rpc/v1"
+token_file = "../../run/tokens/node"
+network = "dragonfly"
+network_version = 29
