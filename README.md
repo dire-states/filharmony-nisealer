@@ -36,7 +36,7 @@ What ties a sealed sector to the chain:
 
 1. Copy `sectors/<n>/sealed` and `sectors/<n>/cache` into `<sectors dir>/<n>/` on the miner's host, a directory both wdpost and winpost search (their `sectors_dirs`).
 2. Run `filharmony-nicommit` there on the sector's `commit.json`.
-3. Once the commit is on chain, `ni_sector_remove` frees the sealer's copy.
+3. Once the commit is on chain, `ni_sector_remove` frees the sealer's copy. With `[node]` set, `ni_sector_list` and `ni_sector_status` look a ready sector up on chain (`on_chain`) and say when it was committed (or when its number holds another replica), so `next` stops asking for the hand-over; best wait for the sector's first Window PoSt before removing the copy.
 
 **Files first, then the commit.** From the moment the sector is on chain, wdpost proves it at its deadline, and a sector it can't find faults.
 
@@ -102,7 +102,7 @@ make test                                         # go vet, go test -race; the l
 
 Relative paths in a config resolve against the config file's directory. `deploy/` has a systemd user unit; its paths assume the checkout is in `~/filharmony/nisealer`. Stopping the daemon stops its jobs: the step ends as interrupted and the sector is resumed after the restart. Restart it only when no job runs (`ni_job_list`).
 
-The sealer speaks control protocol v1 on `[control] listen` (default 127.0.0.1:8712). It is driven with `fhctl` and a config that lists it as the only sealer; `mcp` and `web` don't know it.
+The sealer speaks control protocol v1 on `[control] listen` (default 127.0.0.1:8712). It is driven with `fhctl` and a config that lists it as the only sealer. `mcp` and `web` show it when it is listed as an `[[assembly.sealer]]` in their config: its list and status tools also answer under the plain sealer names (`sector_list`, `sector_status`, `job_*`).
 
 ## Tools
 
@@ -119,4 +119,4 @@ The sealer speaks control protocol v1 on `[control] listen` (default 127.0.0.1:8
 
 ## Not done
 
-Several sectors in one aggregate and one message (the chain takes up to 65), Snap Deals on NI sectors, and a place in the `mcp`/`web` front ends.
+Several sectors in one aggregate and one message (the chain takes up to 65), Snap Deals on NI sectors, and committing from the `mcp`/`web` front ends.

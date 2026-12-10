@@ -115,7 +115,7 @@ func TestRestartWithInterruptedJob(t *testing.T) {
 	if j, err := s1.jobs.Get(id); err != nil || j.State != runner.Interrupted {
 		t.Fatalf("job after restart: %+v %v", j, err)
 	}
-	st, err := s1.sectorStatus(100)
+	st, err := s1.sectorStatus(context.Background(), 100)
 	if err != nil || st.Job != "" || st.State != stPC1Done || st.LastError == nil || st.LastError.Step != "pc2" ||
 		!strings.Contains(st.LastError.Message, "interrupted by a daemon restart") || !strings.HasPrefix(st.Next, "ni_sector_resume") {
 		t.Fatalf("sector after restart: %+v %v", st, err)
@@ -138,7 +138,7 @@ func TestCancel(t *testing.T) {
 		t.Fatal(err)
 	}
 	pid := taskPid(t, bin, "fm-pc1")
-	st, err := s.sectorStatus(100)
+	st, err := s.sectorStatus(context.Background(), 100)
 	if err != nil || st.Job == "" || st.State != stPacked {
 		t.Fatalf("while pc1 runs: %+v %v", st, err)
 	}
@@ -191,7 +191,7 @@ func TestShutdownStopsJobs(t *testing.T) {
 	if time.Since(start) > 20*time.Second || !gone(pid) {
 		t.Fatalf("shutdown took %s; task gone: %v", time.Since(start), gone(pid))
 	}
-	st, err := s.sectorStatus(100)
+	st, err := s.sectorStatus(context.Background(), 100)
 	if err != nil || st.Job != "" || st.State != stPacked || st.LastError == nil || !strings.Contains(st.LastError.Message, "interrupted") {
 		t.Fatalf("after shutdown: %+v %v", st, err)
 	}

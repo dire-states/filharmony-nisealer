@@ -145,13 +145,37 @@ func TestPipelineWritesBundle(t *testing.T) {
 		b.CommitBefore != bundle.CommitBefore(sec.TicketEpoch) || b.CommitBefore <= b.SealRandEpoch {
 		t.Fatalf("bundle: %+v", b.Bundle)
 	}
-	st, err := s.sectorStatus(100)
+	st, err := s.sectorStatus(context.Background(), 100)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if st.Bundle != p.Bundle || !strings.Contains(st.Next, "filharmony-nicommit") || st.Proof != "" {
+	if st.Bundle != p.Bundle || !strings.Contains(st.Next, "filharmony-nicommit") || st.Proof != "" || st.OnChain != nil {
 		t.Fatalf("status: %+v", st)
 	}
+
+	// Once committed (by nicommit, elsewhere), the status says so.
+	sealed, _ := bundle.SealedCID(testCommR)
+	f.Lock()
+	f.Active[100] = &miner.SectorOnChainInfo{SectorNumber: 100, SealedCID: sealed, Activation: 2010}
+	f.Unlock()
+	st, err = s.sectorStatus(context.Background(), 100)
+	if err != nil || st.OnChain == nil || !st.OnChain.Committed || st.OnChain.Activation != 2010 || !strings.Contains(st.Next, "ni_sector_remove") {
+		t.Fatalf("committed status: %+v %v", st, err)
+	}
+	if rows := s.sectorList(context.Background()); len(rows) != 1 || rows[0].OnChain == nil || !rows[0].OnChain.Committed || !strings.Contains(rows[0].Next, "committed") {
+		t.Fatalf("committed list: %+v", rows)
+	}
+	// The number holding another replica.
+	other, _ := bundle.SealedCID(hex.EncodeToString(testchain.Rand32("other")))
+	f.Lock()
+	f.Active[100] = &miner.SectorOnChainInfo{SectorNumber: 100, SealedCID: other}
+	f.Unlock()
+	if st, err = s.sectorStatus(context.Background(), 100); err != nil || st.OnChain == nil || !st.OnChain.OtherReplica || !strings.Contains(st.Next, "another replica") {
+		t.Fatalf("other replica: %+v %v", st, err)
+	}
+	f.Lock()
+	delete(f.Active, 100)
+	f.Unlock()
 	if _, err := s.sectorResume(100); err == nil {
 		t.Fatal("a ready sector was resumed")
 	}
@@ -331,7 +355,7 @@ func TestSectorNumbers(t *testing.T) {
 	if _, err := s.sectorCreate(ctx, createInput{}); err == nil || !strings.Contains(err.Error(), "max_sectors") {
 		t.Fatalf("over the limit: %v", err)
 	}
-	rows := s.sectorList()
+	rows := s.sectorList(ctx)
 	if len(rows) != 4 || rows[0].Number != 101 || rows[1].State != stRemoved || rows[1].CommitBefore != 0 || rows[3].CommitBefore == 0 {
 		t.Fatalf("%+v", rows)
 	}

@@ -92,12 +92,14 @@ func (s *service) server(token string) *control.Server {
 	add("ni_sector_resume", "Resume sealing",
 		"Take a sector on from the step that failed or that a restart interrupted. The steps after it follow by themselves.",
 		control.Local, func(n abi.SectorNumber) (any, error) { return s.sectorResume(n) })
-	add("ni_sector_status", "Sector status",
-		"One sector in detail: its state, ticket, commitments, running job, last error, event history, where its files are, the epoch by which it must be committed, and what to do next.",
-		control.Read, func(n abi.SectorNumber) (any, error) { return s.sectorStatus(n) })
+	control.Add(srv, "ni_sector_status", "Sector status",
+		"One sector in detail: its state, ticket, commitments, running job, last error, event history, where its files are, the epoch by which it must be committed, whether the chain has it (on_chain, for a ready sector when the node is configured), and what to do next.",
+		control.Read, func(ctx context.Context, in sectorInput) (any, error) {
+			return s.sectorStatus(ctx, abi.SectorNumber(in.Sector))
+		})
 	control.Add(srv, "ni_sector_list", "List sectors",
-		"All of this sealer's sectors with their state, running job, last error and next step.",
-		control.Read, func(context.Context, control.NoInput) (any, error) { return s.sectorList(), nil })
+		"All of this sealer's sectors with their state, running job, last error, next step and, for a ready sector when the node is configured, whether the chain has it (on_chain).",
+		control.Read, func(ctx context.Context, _ control.NoInput) (any, error) { return s.sectorList(ctx), nil })
 	add("ni_sector_remove", "Remove sector",
 		"Delete a sector's files here (sealed file, cache, commit.json), in any state: after it was copied to the miner's host, or to give it up. The chain is not touched, and the number is not sealed again by this sealer.",
 		control.Local, func(n abi.SectorNumber) (any, error) { return s.sectorRemove(n) })

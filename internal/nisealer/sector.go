@@ -599,20 +599,71 @@ func (s *service) sectorRemove(n abi.SectorNumber) (*sectorView, error) {
 // sectorView is a sector as the tools show it.
 type sectorView struct {
 	*sector
-	Next string `json:"next"`
+	Next    string     `json:"next"`
+	OnChain *chainView `json:"on_chain,omitempty"`
 	// The files to hand over, once the sector is ready.
 	Dir          string         `json:"dir"`
 	Bundle       string         `json:"bundle,omitempty"`
 	CommitBefore abi.ChainEpoch `json:"commit_before_epoch,omitempty"`
 }
 
-// next names what happens with the sector now.
-func (sec *sector) next(p sectorPaths) string {
+// chainView is what the chain holds under a ready sector's number. The
+// sealer never commits, so this is the only way it learns that a sector was
+// handed over.
+type chainView struct {
+	// Committed: the miner has the sector with this replica.
+	Committed  bool           `json:"committed"`
+	Activation abi.ChainEpoch `json:"activation,omitempty"`
+	// OtherReplica: the number holds a different replica; this one can't be
+	// committed any more.
+	OtherReplica bool `json:"other_replica,omitempty"`
+}
+
+// chainLookupTimeout bounds the chain lookups of one list or status call.
+const chainLookupTimeout = 5 * time.Second
+
+// onChain asks the node about the ready sectors among secs. Without a node,
+// or for a sector the node can't tell about, there is no entry.
+func (s *service) onChain(ctx context.Context, secs []*sector) map[abi.SectorNumber]*chainView {
+	out := map[abi.SectorNumber]*chainView{}
+	if s.ch == nil {
+		return out
+	}
+	ctx, cancel := context.WithTimeout(ctx, chainLookupTimeout)
+	defer cancel()
+	for _, sec := range secs {
+		if sec.State != stReady || ctx.Err() != nil {
+			continue
+		}
+		si, err := s.ch.Node.StateSectorGetInfo(ctx, s.cfg.actor, sec.Number)
+		if err != nil || si == nil {
+			continue
+		}
+		mine, err := bundle.SealedCID(sec.CommR)
+		if err != nil {
+			continue
+		}
+		if si.SealedCID.Equals(mine) {
+			out[sec.Number] = &chainView{Committed: true, Activation: si.Activation}
+		} else {
+			out[sec.Number] = &chainView{OtherReplica: true}
+		}
+	}
+	return out
+}
+
+// next names what happens with the sector now; cv is the chain's view of a
+// ready sector, if known.
+func (sec *sector) next(p sectorPaths, cv *chainView) string {
 	switch {
 	case sec.Job != "":
 		return "wait for job " + sec.Job + " (the steps follow each other by themselves)"
 	case sec.State == stRemoved:
 		return "nothing: removed"
+	case sec.State == stReady && cv != nil && cv.Committed:
+		return fmt.Sprintf("committed: on chain since epoch %d, proven by wdpost from the miner's sectors dir; once its first Window PoSt went through, ni_sector_remove frees this copy", cv.Activation)
+	case sec.State == stReady && cv != nil && cv.OtherReplica:
+		return fmt.Sprintf("sector %d holds another replica on chain: this one can't be committed; ni_sector_remove frees it", sec.Number)
 	case sec.State == stReady:
 		return fmt.Sprintf("copy %s and %s into <sectors dir>/%d/ on the miner's host, then run filharmony-nicommit on %s", p.Sealed, p.Cache, sec.Number, p.Bundle)
 	case sec.LastError != nil:
@@ -625,16 +676,16 @@ func (sec *sector) next(p sectorPaths) string {
 func (s *service) view(sec *sector) *sectorView {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.viewLocked(sec)
+	return s.viewLocked(sec, nil)
 }
 
-func (s *service) viewLocked(sec *sector) *sectorView {
+func (s *service) viewLocked(sec *sector, cv *chainView) *sectorView {
 	cp := *sec
 	cp.Events = slices.Clone(sec.Events)
 	// The proof is in commit.json; it only clutters a status.
 	cp.Proof = ""
 	p := s.paths(sec.Number)
-	v := &sectorView{sector: &cp, Next: sec.next(p), Dir: p.Dir}
+	v := &sectorView{sector: &cp, Next: sec.next(p, cv), Dir: p.Dir, OnChain: cv}
 	if sec.State != stRemoved {
 		v.CommitBefore = bundle.CommitBefore(sec.TicketEpoch)
 	}
@@ -644,14 +695,22 @@ func (s *service) viewLocked(sec *sector) *sectorView {
 	return v
 }
 
-func (s *service) sectorStatus(n abi.SectorNumber) (*sectorView, error) {
+func (s *service) sectorStatus(ctx context.Context, n abi.SectorNumber) (*sectorView, error) {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	sec, ok := s.sectors[n]
+	var cp sector
+	if ok {
+		cp = *sec
+	}
+	s.mu.Unlock()
 	if !ok {
 		return nil, fmt.Errorf("no sector %d", n)
 	}
-	return s.viewLocked(sec), nil
+	// The node is asked without s.mu held: it may be slow.
+	cv := s.onChain(ctx, []*sector{&cp})[n]
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.viewLocked(s.sectors[n], cv), nil
 }
 
 type sectorSummary struct {
@@ -661,15 +720,31 @@ type sectorSummary struct {
 	LastError    string           `json:"last_error,omitempty"`
 	Next         string           `json:"next"`
 	CommitBefore abi.ChainEpoch   `json:"commit_before_epoch,omitempty"`
+	OnChain      *chainView       `json:"on_chain,omitempty"`
 	UpdatedAt    time.Time        `json:"updated_at"`
 }
 
-func (s *service) sectorList() []sectorSummary {
+func (s *service) sectorList(ctx context.Context) []sectorSummary {
+	s.mu.Lock()
+	var ready []*sector
+	for _, sec := range s.sectors {
+		if sec.State == stReady {
+			cp := *sec
+			ready = append(ready, &cp)
+		}
+	}
+	s.mu.Unlock()
+	// The node is asked without s.mu held: it may be slow.
+	cvs := s.onChain(ctx, ready)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := []sectorSummary{}
 	for _, sec := range s.sectors {
-		row := sectorSummary{Number: sec.Number, State: sec.State, Job: sec.Job, Next: sec.next(s.paths(sec.Number)), UpdatedAt: sec.UpdatedAt}
+		cv := cvs[sec.Number]
+		if sec.State != stReady {
+			cv = nil // it changed meanwhile
+		}
+		row := sectorSummary{Number: sec.Number, State: sec.State, Job: sec.Job, Next: sec.next(s.paths(sec.Number), cv), OnChain: cv, UpdatedAt: sec.UpdatedAt}
 		if sec.State != stRemoved {
 			row.CommitBefore = bundle.CommitBefore(sec.TicketEpoch)
 		}
