@@ -64,7 +64,7 @@ The message's CID is recorded in `state_dir` before it is waited for. A second r
 ## Requirements
 
 - Linux, Go 1.27.3 or later.
-- The `common` repo checked out next to this one: `go.mod` has `replace filharmony/common => ../common`. The layout the example configs and the tests assume is
+- The `common` repo checked out next to this one: `go.mod` has `replace github.com/dire-states/filharmony-common => ../common`. The layout the example configs and the tests assume is
 
   ```
   <root>/filharmony/common, nisealer, wdpost, ...   the repos
