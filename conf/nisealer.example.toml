@@ -33,3 +33,5 @@ api_url = "http://127.0.0.1:1234/rpc/v1"
 token_file = "../../run/tokens/node"
 network = "dragonfly"
 network_version = 29
+# follow_sync_state = true   # private network only: ask the node whether it is syncing instead of
+                             # refusing a chain head older than 3 minutes (a chain catching up after a pause)
