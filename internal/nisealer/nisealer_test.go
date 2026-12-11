@@ -179,6 +179,22 @@ func TestPipelineWritesBundle(t *testing.T) {
 	if _, err := s.sectorResume(100); err == nil {
 		t.Fatal("a ready sector was resumed")
 	}
+	// Removed after the hand-over: still looked up, and said to be handed over.
+	if _, err := s.sectorRemove(100); err != nil {
+		t.Fatal(err)
+	}
+	if st, err = s.sectorStatus(context.Background(), 100); err != nil || st.OnChain != nil || st.Next != "nothing: removed" {
+		t.Fatalf("removed, not on chain: %+v %v", st, err)
+	}
+	f.Lock()
+	f.Active[100] = &miner.SectorOnChainInfo{SectorNumber: 100, SealedCID: sealed, Activation: 2010}
+	f.Unlock()
+	if st, err = s.sectorStatus(context.Background(), 100); err != nil || st.State != stRemoved || st.OnChain == nil || !st.OnChain.Committed || !strings.Contains(st.Next, "handed over") {
+		t.Fatalf("removed, handed over: %+v %v", st, err)
+	}
+	if rows := s.sectorList(context.Background()); len(rows) != 1 || rows[0].OnChain == nil || !strings.Contains(rows[0].Next, "handed over") {
+		t.Fatalf("removed, handed over list: %+v", rows)
+	}
 	// Nothing reached the chain.
 	if n := f.NumPushed(); n != 0 {
 		t.Fatalf("%d messages pushed", n)

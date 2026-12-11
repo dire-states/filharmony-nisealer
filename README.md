@@ -36,7 +36,7 @@ What ties a sealed sector to the chain:
 
 1. Copy `sectors/<n>/sealed` and `sectors/<n>/cache` into `<sectors dir>/<n>/` on the miner's host, a directory both wdpost and winpost search (their `sectors_dirs`).
 2. Run `filharmony-nicommit` there on the sector's `commit.json`.
-3. Once the commit is on chain, `ni_sector_remove` frees the sealer's copy. With `[node]` set, `ni_sector_list` and `ni_sector_status` look a ready sector up on chain (`on_chain`) and say when it was committed (or when its number holds another replica), so `next` stops asking for the hand-over; best wait for the sector's first Window PoSt before removing the copy.
+3. Once the commit is on chain, `ni_sector_remove` frees the sealer's copy. With `[node]` set, `ni_sector_list` and `ni_sector_status` look a ready or removed sector up on chain (`on_chain`) and say when it was committed (or when its number holds another replica), so `next` stops asking for the hand-over and a removed one reads "handed over"; best wait for the sector's first Window PoSt before removing the copy.
 
 **Files first, then the commit.** From the moment the sector is on chain, wdpost proves it at its deadline, and a sector it can't find faults.
 

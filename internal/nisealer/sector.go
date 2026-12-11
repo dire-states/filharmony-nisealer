@@ -632,7 +632,8 @@ func (s *service) onChain(ctx context.Context, secs []*sector) map[abi.SectorNum
 	ctx, cancel := context.WithTimeout(ctx, chainLookupTimeout)
 	defer cancel()
 	for _, sec := range secs {
-		if sec.State != stReady || ctx.Err() != nil {
+		// A removed sector keeps its CommR: it was most likely handed over.
+		if (sec.State != stReady && sec.State != stRemoved) || sec.CommR == "" || ctx.Err() != nil {
 			continue
 		}
 		si, err := s.ch.Node.StateSectorGetInfo(ctx, s.cfg.actor, sec.Number)
@@ -653,11 +654,13 @@ func (s *service) onChain(ctx context.Context, secs []*sector) map[abi.SectorNum
 }
 
 // next names what happens with the sector now; cv is the chain's view of a
-// ready sector, if known.
+// ready or removed sector, if known.
 func (sec *sector) next(p sectorPaths, cv *chainView) string {
 	switch {
 	case sec.Job != "":
 		return "wait for job " + sec.Job + " (the steps follow each other by themselves)"
+	case sec.State == stRemoved && cv != nil && cv.Committed:
+		return fmt.Sprintf("handed over: on chain since epoch %d, proven by wdpost from the miner's sectors dir; this copy is freed", cv.Activation)
 	case sec.State == stRemoved:
 		return "nothing: removed"
 	case sec.State == stReady && cv != nil && cv.Committed:
@@ -726,22 +729,22 @@ type sectorSummary struct {
 
 func (s *service) sectorList(ctx context.Context) []sectorSummary {
 	s.mu.Lock()
-	var ready []*sector
+	var look []*sector
 	for _, sec := range s.sectors {
-		if sec.State == stReady {
+		if sec.State == stReady || sec.State == stRemoved {
 			cp := *sec
-			ready = append(ready, &cp)
+			look = append(look, &cp)
 		}
 	}
 	s.mu.Unlock()
 	// The node is asked without s.mu held: it may be slow.
-	cvs := s.onChain(ctx, ready)
+	cvs := s.onChain(ctx, look)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := []sectorSummary{}
 	for _, sec := range s.sectors {
 		cv := cvs[sec.Number]
-		if sec.State != stReady {
+		if sec.State != stReady && sec.State != stRemoved {
 			cv = nil // it changed meanwhile
 		}
 		row := sectorSummary{Number: sec.Number, State: sec.State, Job: sec.Job, Next: sec.next(s.paths(sec.Number), cv), OnChain: cv, UpdatedAt: sec.UpdatedAt}
