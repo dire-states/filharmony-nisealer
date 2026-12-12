@@ -24,8 +24,10 @@ type Config struct {
 	// inclusive. It must not overlap any other sealer's of the miner.
 	SectorNumbers string `toml:"sector_numbers"`
 
-	Miner   MinerConfig    `toml:"miner"`
-	Storage StorageConfig  `toml:"storage"`
+	Miner   MinerConfig   `toml:"miner"`
+	Storage StorageConfig `toml:"storage"`
+	// Tasks adds variables to the fm-* tasks' environment (GPU settings).
+	Tasks   config.Tasks   `toml:"tasks"`
 	Limits  LimitsConfig   `toml:"limits"`
 	Control config.Control `toml:"control"`
 	// Node is optional and only read: it draws seal tickets and tells which
@@ -77,6 +79,9 @@ func LoadConfig(path string) (*Config, error) {
 func loadConfig(path string) (*Config, error) {
 	var c Config
 	if err := config.Decode(path, &c); err != nil {
+		return nil, err
+	}
+	if err := c.Tasks.Check(); err != nil {
 		return nil, err
 	}
 	base := filepath.Dir(path)

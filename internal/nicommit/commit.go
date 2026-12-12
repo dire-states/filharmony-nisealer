@@ -114,6 +114,7 @@ func New(cfg *Config, ch *chain.Chain, wdpost *control.Client) (*Committer, erro
 		lock.Close()
 		return nil, err
 	}
+	jobs.SetEnv(cfg.Tasks.Env)
 	return &Committer{cfg: cfg, ch: ch, wdpost: wdpost, jobs: jobs, lock: lock, now: time.Now}, nil
 }
 

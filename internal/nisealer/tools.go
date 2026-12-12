@@ -142,6 +142,7 @@ type statusDetail struct {
 	Node          bool           `json:"node_configured"`
 	Binaries      bool           `json:"task_binaries_present"`
 	Params        bool           `json:"proof_params_present"`
+	TaskEnv       []string       `json:"task_env,omitempty"` // names of the [tasks] env variables, not their values
 	States        map[string]int `json:"states"`
 }
 
@@ -149,7 +150,7 @@ type statusDetail struct {
 // everything a front end on another host can't see.
 func (s *service) health(ctx context.Context) ([]string, any) {
 	d := &statusDetail{Actor: s.cfg.actor.String(), Network: s.cfg.Network, SectorNumbers: s.cfg.SectorNumbers, SealProof: int64(s.cfg.Miner.SealProof),
-		SectorsDir: s.path("sectors"), States: map[string]int{}, Node: s.ch != nil, Binaries: true}
+		SectorsDir: s.path("sectors"), States: map[string]int{}, TaskEnv: s.cfg.Tasks.EnvKeys(), Node: s.ch != nil, Binaries: true}
 	var problems []string
 	s.mu.Lock()
 	for _, sec := range s.sectors {

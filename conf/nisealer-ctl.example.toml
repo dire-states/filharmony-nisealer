@@ -14,7 +14,7 @@ state_dir = "ctl-state"       # tool cache
 [assembly.node]               # optional: for the chain views (miner_deadlines shows where a committed sector went)
 api_url = "http://127.0.0.1:1234/rpc/v1"
 token_file = "../../run/tokens/node"    # a read token is enough
-network = "dragonfly"
+network = "dragonfly"           # "calibrationnet" for calibnet
 network_version = 29
 
 [assembly.miner]

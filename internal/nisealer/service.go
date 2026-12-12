@@ -63,6 +63,7 @@ func (s *service) open() error {
 	if s.jobs, err = runner.New(s.cfg.Storage.BinDir, s.cfg.Storage.ParamsDir, s.cfg.Storage.ParentsDir, s.path("jobs")); err != nil {
 		return err
 	}
+	s.jobs.SetEnv(s.cfg.Tasks.Env)
 	if err := s.loadSectors(); err != nil {
 		return err
 	}

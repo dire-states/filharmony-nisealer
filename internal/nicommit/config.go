@@ -30,9 +30,11 @@ type Config struct {
 	Node    config.Node   `toml:"node"`
 	Miner   MinerConfig   `toml:"miner"`
 	Storage StorageConfig `toml:"storage"`
-	Limits  LimitsConfig  `toml:"limits"`
-	Wait    config.Wait   `toml:"wait"`
-	WdPoSt  WdPoStConfig  `toml:"wdpost"`
+	// Tasks adds variables to the fm-* tasks' environment (GPU settings).
+	Tasks  config.Tasks `toml:"tasks"`
+	Limits LimitsConfig `toml:"limits"`
+	Wait   config.Wait  `toml:"wait"`
+	WdPoSt WdPoStConfig `toml:"wdpost"`
 
 	actor     address.Address
 	maxPledge *big.Int
@@ -86,6 +88,9 @@ func LoadConfig(path string) (*Config, error) {
 func loadConfig(path string) (*Config, error) {
 	var c Config
 	if err := config.Decode(path, &c); err != nil {
+		return nil, err
+	}
+	if err := c.Tasks.Check(); err != nil {
 		return nil, err
 	}
 	base := filepath.Dir(path)
