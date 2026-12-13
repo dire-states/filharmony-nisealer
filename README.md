@@ -84,7 +84,7 @@ The message's CID is recorded in `state_dir` before it is waited for. A second r
 
   A token file that its group or others can read is refused.
 
-`[tasks] env` in the config adds variables to the environment of the fm-* tasks, over the daemon's own: the place for the proofs library's GPU settings, which `../filosophy/README.md` lists. The status shows their names. For GPU proving the fm-* binaries must be built with `make FEATURES=cuda`; a GPU build that can't use the card carries on with the CPU: the proof is good but slow, and the job record then has `gpu_fallback` with the library's warning (`job_status`, `job_list`).
+`[tasks] env` in the config adds variables to the environment of the fm-* tasks, over the daemon's own: the place for the proofs library's settings, which `../filosophy/README.md` lists: the GPU ones, and `FIL_PROOFS_USE_MULTICORE_SDR=1`, without which PC1 runs single-threaded (on 32 GiB about 3 hours instead of 7-9). The status shows their names. For GPU proving the fm-* binaries must be built with `make FEATURES=cuda`; a GPU build that can't use the card carries on with the CPU: the proof is good but slow, and the job record then has `gpu_fallback` with the library's warning (`job_status`, `job_list`).
 
 ## Run
 

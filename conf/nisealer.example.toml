@@ -41,11 +41,13 @@ network_version = 29
 # [miner]    seal_proof = 18              (32 GiB NI-PoRep)
 # [limits]   max_sectors = 1
 # [storage]  data_dir on the NVMe; params_dir needs the 32 GiB params
-# [tasks]    the GPU settings below, with fm-* built by make FEATURES=cuda
+# [tasks]    multicore SDR and the GPU settings below, with fm-* built by make FEATURES=cuda
 # Never set follow_sync_state on a public network: there a chain head behind
 # the clock means this node is behind.
 
 # Variables added to the environment of the fm-* tasks, over the daemon's own:
 # the proofs library's settings. Only their names show in the status.
 # [tasks]
-# env = { CUDA_VISIBLE_DEVICES = "0", FIL_PROOFS_USE_GPU_COLUMN_BUILDER = "1", FIL_PROOFS_USE_GPU_TREE_BUILDER = "1" }
+# Multicore SDR runs PC1 on several cores sharing an L3 cache (about 3 hours
+# for 32 GiB instead of 7-9 single-threaded); it needs no GPU.
+# env = { CUDA_VISIBLE_DEVICES = "0", FIL_PROOFS_USE_GPU_COLUMN_BUILDER = "1", FIL_PROOFS_USE_GPU_TREE_BUILDER = "1", FIL_PROOFS_USE_MULTICORE_SDR = "1" }
