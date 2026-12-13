@@ -168,6 +168,23 @@ func TestCancel(t *testing.T) {
 	if n := jobCount(t, s); n != 2 {
 		t.Fatalf("%d jobs after the cancel, want 2 (ap, pc1)", n)
 	}
+	// Started again, pc1 no longer shows the canceled run's error; canceled
+	// again, it does.
+	if _, err := s.sectorResume(100); err != nil {
+		t.Fatal(err)
+	}
+	st, err = s.sectorStatus(ctx, 100)
+	if err != nil || st.Job == "" || st.LastError != nil {
+		t.Fatalf("pc1 started again: %+v %v", st, err)
+	}
+	taskPid(t, bin, "fm-pc1")
+	arg, _ = json.Marshal(jobInput{ID: st.Job})
+	if _, err := srv.Call(ctx, "ni_job_cancel", arg); err != nil {
+		t.Fatal(err)
+	}
+	if sec := settle(t, s, 100, 20*time.Second); sec.LastError == nil || sec.LastError.Step != "pc1" {
+		t.Fatalf("after the second cancel: %+v", sec.LastError)
+	}
 	restore()
 	if _, err := s.sectorResume(100); err != nil {
 		t.Fatal(err)

@@ -98,6 +98,15 @@ func (sec *sector) fail(step string, err error) {
 	sec.event(step, "failed: "+err.Error())
 }
 
+// retry takes back step's error once that step runs again: the failure
+// stays in the events, and a new failure sets it again. Errors of other
+// steps stay.
+func (sec *sector) retry(step string) {
+	if sec.LastError != nil && sec.LastError.Step == step {
+		sec.LastError = nil
+	}
+}
+
 // advance moves the sector to state after step succeeded.
 func (sec *sector) advance(step, state, note string) {
 	sec.State = state
@@ -497,7 +506,7 @@ func (s *service) startNext(sec *sector) error {
 	if err != nil {
 		return err
 	}
-	_ = s.updateLocked(sec, func() { sec.Job = j.ID; sec.event(step, "job "+j.ID+" started") })
+	_ = s.updateLocked(sec, func() { sec.Job = j.ID; sec.event(step, "job "+j.ID+" started"); sec.retry(step) })
 	return nil
 }
 
